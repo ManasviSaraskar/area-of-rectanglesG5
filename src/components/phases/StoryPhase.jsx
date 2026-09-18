@@ -1,7 +1,8 @@
 // src/components/phases/StoryPhase.jsx
-// Phase 2 — Illustrated narrative panels, slide-in animation, ElevenLabs narration
+// Phase 2 — Illustrated narrative panels matching reference app structure
 
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { motion } from 'framer-motion';
 import { narrate, stopNarration, say, emphasize } from '../../hooks/useAudio';
 import { STORY_PANELS } from '../../data/storyContent';
 
@@ -13,26 +14,14 @@ const STORY_SEGMENTS = [
   say("Sarah uses the same idea to size her bedroom carpet."),
 ];
 
-export default function StoryPhase({ audioEnabled, onNext }) {
+export default function StoryPhase({ audioEnabled, onNext, onBack }) {
   const [slide, setSlide] = useState(0);
-  const [anim, setAnim] = useState(false);
-  const [textVis, setTextVis] = useState(false);
-  const [hlVis, setHlVis] = useState(false);
   const narrationRef = useRef(null);
 
   const s = STORY_PANELS[slide];
-  const isLast = slide === STORY_PANELS.length - 1;
-  const pct = ((slide + 1) / STORY_PANELS.length) * 100;
 
   useEffect(() => {
-    setTextVis(false); setHlVis(false);
-    const t1 = setTimeout(() => setTextVis(true), 100);
-    const t2 = setTimeout(() => setHlVis(true), 800);
-    return () => { clearTimeout(t1); clearTimeout(t2); };
-  }, [slide]);
-
-  useEffect(() => {
-    if (textVis && audioEnabled) {
+    if (audioEnabled) {
       const controller = new AbortController();
       narrationRef.current = controller;
       const seg = STORY_SEGMENTS[slide];
@@ -46,58 +35,167 @@ export default function StoryPhase({ audioEnabled, onNext }) {
       }
       stopNarration();
     };
-  }, [textVis, slide, audioEnabled]);
+  }, [slide, audioEnabled]);
 
-  const goNext = useCallback(() => {
-    if (anim) return;
+  const handleNext = useCallback(() => {
     if (narrationRef.current) narrationRef.current.abort();
     stopNarration();
-    setAnim(true);
-    setTimeout(() => {
-      if (isLast) {
-        onNext();
-      } else {
-        setSlide(i => i + 1);
-      }
-      setAnim(false);
-    }, 400);
-  }, [anim, isLast, onNext]);
+    if (slide < STORY_PANELS.length - 1) {
+      setSlide(s => s + 1);
+    } else {
+      onNext();
+    }
+  }, [slide, onNext]);
 
-  const goPrev = useCallback(() => {
-    if (anim || slide === 0) return;
+  const handleBack = useCallback(() => {
     if (narrationRef.current) narrationRef.current.abort();
     stopNarration();
-    setAnim(true);
-    setTimeout(() => { setSlide(i => i - 1); setAnim(false); }, 400);
-  }, [anim, slide]);
+    if (slide > 0) {
+      setSlide(s => s - 1);
+    } else if (onBack) {
+      onBack();
+    }
+  }, [slide, onBack]);
 
   return (
-    <div className="story-phase">
-      <div className="story-progress">
-        <div className="story-progress-bar"><div className="story-progress-fill" style={{ width: `${pct}%` }} /></div>
-        <span className="story-progress-label">{slide + 1} / {STORY_PANELS.length}</span>
+    <div className="story-phase" style={{ paddingTop: '80px', display: 'flex', flexDirection: 'column', alignItems: 'center', width: '100%' }}>
+      <div
+        className="story-card"
+        style={{
+          width: '100%',
+          maxWidth: '1000px',
+          minHeight: '500px',
+          background: '#1d1f3b',
+          border: '1px solid rgba(255,255,255,0.1)',
+          borderRadius: '24px',
+          display: 'flex',
+          overflow: 'hidden',
+          flexDirection: 'row',
+          boxShadow: '0 25px 50px -12px rgba(0,0,0,0.5)',
+        }}
+      >
+        {/* Left Side: Image area */}
+        <div
+          style={{
+            flex: 1,
+            position: 'relative',
+            background: '#090a15',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            minHeight: '300px',
+          }}
+        >
+          <img
+            src={s.imagePath}
+            alt={s.title}
+            style={{ width: '100%', height: '100%', objectFit: 'cover', opacity: 0.9 }}
+            onError={(e) => {
+              e.target.style.display = 'none';
+            }}
+          />
+          <div
+            style={{
+              position: 'absolute',
+              top: 0,
+              bottom: 0,
+              right: 0,
+              width: '80px',
+              background: 'linear-gradient(to left, #1d1f3b, transparent)',
+            }}
+          />
+        </div>
+
+        {/* Right Side: Content area */}
+        <div
+          style={{
+            flex: 1,
+            padding: '40px',
+            display: 'flex',
+            flexDirection: 'column',
+            justifyContent: 'center',
+            textAlign: 'left',
+            zIndex: 10,
+            fontSize: '1.5rem',
+          }}
+        >
+          <motion.h2
+            key={`title-${slide}`}
+            initial={{ opacity: 0, x: 20 }}
+            animate={{ opacity: 1, x: 0 }}
+            style={{ fontSize: '2.5rem', color: '#ffb703', fontWeight: 900, marginBottom: '20px' }}
+          >
+            {s.title}
+          </motion.h2>
+
+          <motion.p
+            key={`text-${slide}`}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            style={{ fontSize: '1.5rem', lineHeight: '1.6', color: 'rgba(255,255,255,0.9)', fontWeight: 500 }}
+          >
+            {s.text}
+          </motion.p>
+
+          {s.highlight && (
+            <motion.div
+              key={`hl-${slide}`}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              style={{
+                marginTop: '24px',
+                padding: '12px 24px',
+                background: 'rgba(255, 183, 3, 0.1)',
+                border: '1px solid rgba(255, 183, 3, 0.3)',
+                borderRadius: '9999px',
+                color: '#ffb703',
+                fontSize: '1.15rem',
+                fontWeight: 700,
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '8px',
+                width: 'fit-content',
+              }}
+            >
+              ✨ {s.highlight} ✨
+            </motion.div>
+          )}
+        </div>
       </div>
-      <div className={`story-card ${anim ? 'flipping' : ''}`}>
-        <div className="story-image-section">
-          <img src={s.imagePath} alt={s.title} className="story-image" onError={(e) => { e.target.style.display = 'none'; }} />
-          <div className="story-image-overlay">
-            <h2 className="story-title">{s.title}</h2>
-          </div>
+
+      {/* Nav */}
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          width: '100%',
+          maxWidth: '1152px',
+          marginTop: '32px',
+          padding: '0 16px',
+          alignItems: 'center',
+        }}
+      >
+        <button onClick={handleBack} className="btn btn-outline" style={{ fontSize: '1.1rem' }}>
+          ← Back
+        </button>
+        <div style={{ display: 'flex', gap: '8px' }}>
+          {STORY_PANELS.map((_, i) => (
+            <div
+              key={i}
+              style={{
+                width: '12px',
+                height: '12px',
+                borderRadius: '50%',
+                background: i === slide ? '#ffb703' : 'rgba(255,255,255,0.2)',
+                transform: i === slide ? 'scale(1.25)' : 'scale(1)',
+                transition: 'all 0.3s ease',
+                boxShadow: i === slide ? '0 0 8px rgba(255,183,3,0.4)' : 'none',
+              }}
+            />
+          ))}
         </div>
-        <div className="story-text-section">
-          <p className={`story-text ${textVis ? 'revealed' : ''}`}>{s.text}</p>
-          <div className={`story-highlight ${hlVis ? 'visible' : ''}`}>
-            ✨ {s.highlight} ✨
-          </div>
-        </div>
-      </div>
-      <div className="story-nav">
-        <button className="btn btn-outline btn-sm" onClick={goPrev} disabled={slide === 0} style={{ opacity: slide === 0 ? 0.3 : 1 }}>← Back</button>
-        <div className="story-dots">
-          {STORY_PANELS.map((_, i) => (<div key={i} className={`story-dot ${i === slide ? 'active' : i < slide ? 'completed' : ''}`} />))}
-        </div>
-        <button className={`btn ${isLast ? 'btn-green' : 'btn-primary'} btn-sm`} onClick={goNext}>
-          {isLast ? "🚀 Let's Simulate!" : 'Next →'}
+        <button onClick={handleNext} className="btn btn-primary" style={{ fontSize: '1.1rem' }}>
+          {slide < STORY_PANELS.length - 1 ? 'Next →' : 'To Sandbox →'}
         </button>
       </div>
     </div>

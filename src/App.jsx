@@ -204,7 +204,11 @@ export default function App() {
           <WonderPhase audioEnabled={state.audioEnabled} onNext={() => completeAndAdvance('wonder', 'story')} />
         )}
         {state.phase === 'story' && (
-          <StoryPhase audioEnabled={state.audioEnabled} onNext={() => completeAndAdvance('story', 'simulate')} />
+          <StoryPhase
+            audioEnabled={state.audioEnabled}
+            onNext={() => completeAndAdvance('story', 'simulate')}
+            onBack={() => dispatch({ type: 'SET_PHASE', payload: 'wonder' })}
+          />
         )}
         {state.phase === 'simulate' && (
           <SimulatePhase dispatch={dispatch} onNext={() => completeAndAdvance('simulate', 'play')} />
